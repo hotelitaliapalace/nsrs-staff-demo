@@ -10,7 +10,8 @@ function cfg(m){return {...defaults,...(plans[m]?.config||{})}}
 function getPlan(m){return plans[m]||(plans[m]={config:{...defaults},cells:{},notes:{}})}
 function persist(){try{localStorage.setItem(PLAN_KEY,JSON.stringify(plans));return true}catch{return false}}
 const pkey=(i,d)=>i+'|'+d,iso=(m,d)=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5)-1,d)).toISOString().slice(0,10),monthShift=(m,n)=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5)-1+n,1)).toISOString().slice(0,7);
-function required(m,d,c){const dt=date(m,d),key=iso(m,d),h=holidays(m)[key]||[],off=[0,6].includes(dt.getUTCDay())||h.some(x=>!x.includes('вјерски'));return Object.fromEntries(TYPES.map(k=>[k,c[k+(off?'WE':'WD')]]))}
+function baseRequired(m,d,c){const dt=date(m,d),key=iso(m,d),h=holidays(m)[key]||[],off=[0,6].includes(dt.getUTCDay())||h.some(x=>!x.includes('вјерски'));return Object.fromEntries(TYPES.map(k=>[k,c[k+(off?'WE':'WD')]]))}
+function required(m,d,c){const r=baseRequired(m,d,c);for(const k of TYPES)if(plans[m]?.exclusions?.[d+'|'+k])r[k]=0;return r}
 const tz=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Sarajevo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 function wallTime(day,time){const t=Date.parse(day+'T'+time+':00Z');let u=t;for(let j=0;j<3;j++){const p=Object.fromEntries(tz.formatToParts(new Date(u)).filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));const shown=Date.parse(p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute+':00Z');u+=t-shown}return u/3600000}
 const intervals=new Map;function slot(m,d,k){const key=m+'|'+d+'|'+k;if(!intervals.has(key)){const meta=META[k],a=iso(m,d),b=iso(m,d+(k==='night'?1:0));intervals.set(key,{m,d,k,start:wallTime(a,meta.f),end:wallTime(b,meta.t),h:meta.h})}return intervals.get(key)}
