@@ -10,7 +10,7 @@ function cfg(m){return {...defaults,...(plans[m]?.config||{})}}
 function getPlan(m){return plans[m]||(plans[m]={config:{...defaults},cells:{},notes:{}})}
 function persist(){try{localStorage.setItem(PLAN_KEY,JSON.stringify(plans));return true}catch{return false}}
 const pkey=(i,d)=>i+'|'+d,iso=(m,d)=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5)-1,d)).toISOString().slice(0,10),monthShift=(m,n)=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5)-1+n,1)).toISOString().slice(0,7);
-function baseRequired(m,d,c){const dt=date(m,d),key=iso(m,d),h=holidays(m)[key]||[],off=[0,6].includes(dt.getUTCDay())||h.some(x=>!x.includes('вјерски'));return Object.fromEntries(TYPES.map(k=>[k,c[k+(off?'WE':'WD')]]))}
+function baseRequired(m,d,c){const dt=date(m,d),key=iso(m,d),h=holidays(m)[key]||[],off=[0,6].includes(dt.getUTCDay())||h.some(x=>!x.includes('вјерски'));const r=Object.fromEntries(TYPES.map(k=>[k,c[k+(off?'WE':'WD')]]));if(operationalShortOff(m,d,c))r.short=c.shortWE;return r}
 function required(m,d,c){const r=baseRequired(m,d,c);for(const k of TYPES)if(plans[m]?.exclusions?.[d+'|'+k])r[k]=0;return r}
 const tz=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Sarajevo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 function wallTime(day,time){const t=Date.parse(day+'T'+time+':00Z');let u=t;for(let j=0;j<3;j++){const p=Object.fromEntries(tz.formatToParts(new Date(u)).filter(x=>x.type!=='literal').map(x=>[x.type,x.value]));const shown=Date.parse(p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute+':00Z');u+=t-shown}return u/3600000}
@@ -24,7 +24,7 @@ function generatePlan(m,c,old,attempts=700){const n=dayCount(m),blocked=Object.f
 for(let attempt=0;attempt<attempts;attempt++){let cells={...blocked},rows=Array.from({length:6},(_,i)=>({short:0,day:0,night:0,h:0,n:0,list:[...bound[i]]})),gaps=0;for(let d=1;d<=n;d++){for(const k of ['night','day','short']){const s=slot(m,d,k);for(let j=0;j<need[d-1][k];j++){let choices=[];for(let i=0;i<6;i++){const r=rows[i];if(cells[pkey(i,d)]||!profileOK(m,i,d,k)||!eligible(r.list,s,c.restHours))continue;const cost=(r.h-target.h*d/n)*0.85+(r[k]-target[k]*d/n)*7+(r.n)*0.5-(profile(m,i).prefer===k?3:0)+rng()*(attempt===0?0.1:14);choices.push([cost,i])}choices.sort((a,b)=>a[0]-b[0]);if(!choices.length){gaps++;continue}const i=choices[0][1],r=rows[i];cells[pkey(i,d)]=k;r.h+=s.h;r[k]++;r.n++;r.list.push(s)}}}const v=evaluate(cells,m,c),score=gaps*1000000+v.score;if(score<bestScore){bestScore=score;best=cells}}return best||blocked}
 
 const JAN='2027-01';
-function initial(){const p=getPlan(JAN);if(!p.initialized){p.cells=generatePlan(JAN,p.config,{});p.published=copy(p.cells);p.initialized=true;p.dirty=false;version(p,'Почетни ДЕМО');persist()}}
+function initial(){const p=getPlan(JAN);if(!p.initialized){p.config={...p.config,mode:'pattern',historyClosures:true};p.cells=rotGenerate(JAN,p.config,{});p.published=copy(p.cells);p.initialized=true;p.dirty=false;version(p,'Почетни ДЕМО');persist()}}
 function getPublished(m){return getPlan(m).published||{}}
 function daysFor(m,view,week){const n=dayCount(m);if(view==='month')return Array.from({length:n},(_,i)=>i+1);return Array.from({length:n},(_,i)=>i+1).filter(d=>Math.floor((d-1+(date(m,1).getUTCDay()+6)%7)/7)===week)}
 const maxWeek=m=>Math.floor((dayCount(m)-1+(date(m,1).getUTCDay()+6)%7)/7);
